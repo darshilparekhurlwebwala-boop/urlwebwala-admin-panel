@@ -19,6 +19,8 @@ export interface DataTableProps<T> {
   searchValue?: string;
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
+  searchClassName?: string;
+  rowClassName?: string;
   filters?: ReactNode;
   page?: number;
   totalPages?: number;
@@ -38,6 +40,8 @@ export function DataTable<T>({
   searchValue = "",
   onSearchChange,
   searchPlaceholder = "Search...",
+  searchClassName,
+  rowClassName,
   filters,
   page = 1,
   totalPages = 1,
@@ -52,7 +56,7 @@ export function DataTable<T>({
       {(onSearchChange || filters) && (
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center">
           {onSearchChange && (
-            <div className="relative sm:w-72">
+            <div className={`relative sm:w-72 ${searchClassName ?? ""}`}>
               <input value={searchValue} onChange={(event) => onSearchChange(event.target.value)} placeholder={searchPlaceholder} className="h-10 w-full rounded-lg border border-slate-300 pl-9 pr-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100" />
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true">⌕</span>
             </div>
@@ -83,7 +87,7 @@ export function DataTable<T>({
               ))
             ) : rows.length ? (
               rows.map((row) => (
-                <tr key={rowKey(row)} className="hover:bg-slate-50/70">{columns.map((column) => <td key={column.key} className={`px-4 py-3 text-sm text-slate-700 ${column.className ?? ""}`}>{column.render(row)}</td>)}</tr>
+                <tr key={rowKey(row)} className={`hover:bg-slate-50/70 ${rowClassName ?? ""}`}>{columns.map((column) => <td key={column.key} className={`px-4 py-3 text-sm text-slate-700 ${column.className ?? ""}`}>{column.render(row)}</td>)}</tr>
               ))
             ) : (
               <tr><td colSpan={columns.length} className="px-6 py-16 text-center"><p className="font-semibold text-slate-800">{emptyTitle}</p><p className="mt-1 text-sm text-slate-500">{emptyMessage}</p></td></tr>

@@ -11,6 +11,18 @@ import { useToast } from "@/components/common/Toast";
 import { clientService } from "@/services/client.service";
 import type { Client } from "@/types/client.types";
 
+const clientLogoColors = ["bg-red-100 text-red-700", "bg-blue-100 text-blue-700", "bg-emerald-100 text-emerald-700", "bg-violet-100 text-violet-700"];
+
+function clientInitials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+}
+
 export default function ClientsPage() {
   const notify = useToast();
   const [rows, setRows] = useState<Client[]>([]);
@@ -67,6 +79,24 @@ export default function ClientsPage() {
     setLogoPreview(client.logoUrl ?? client.logo ?? "");
     setModal(true);
   };
+  const moveClient = async (row: Client, direction: -1 | 1) => {
+    const currentIndex = rows.findIndex((item) => item.id === row.id);
+    const targetIndex = currentIndex + direction;
+    if (currentIndex < 0 || targetIndex < 0 || targetIndex >= rows.length) return;
+
+    const reordered = [...rows];
+    [reordered[currentIndex], reordered[targetIndex]] = [reordered[targetIndex], reordered[currentIndex]];
+    setRows(reordered);
+    try {
+      await Promise.all([
+        clientService.update(reordered[currentIndex].id, { displayOrder: currentIndex + 1 }),
+        clientService.update(reordered[targetIndex].id, { displayOrder: targetIndex + 1 }),
+      ]);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Unable to update client order", "error");
+      await load();
+    }
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!form.name.trim()) { notify("Company name is required", "error"); return; }
@@ -105,12 +135,24 @@ export default function ClientsPage() {
 
   return (
     <div>
-      <PageHeader title="Clients" subtitle="Manage organizations shown on the website" breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Clients" }]} actions={<button type="button" onClick={openCreate} className="h-10 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700">+ New client</button>} />
+      <PageHeader title="Clients" subtitle="Manage client logos, industries, and display ordering." actions={<button type="button" onClick={openCreate} className="h-10 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700">+ Add Client</button>} />
       <DataTable<Client>
         columns={[
-          { key: "name", header: "Company", render: (row) => <div className="flex items-center gap-3">{(row.logoUrl || row.logo) ? <img src={row.logoUrl ?? row.logo} alt={row.altText ?? row.name} className="h-9 w-9 rounded-lg border border-slate-200 object-cover" /> : <span className="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-xs font-bold text-slate-500">{row.name.slice(0, 2).toUpperCase()}</span>}<div><p className="font-semibold text-slate-900">{row.name}</p><p className="text-xs text-slate-500">{row.industry ?? "—"}</p></div></div> },
-          { key: "link", header: "Link", render: (row) => (row.link || row.website) ? <a href={row.link ?? row.website} target="_blank" rel="noreferrer" className="text-red-600 hover:underline">{row.link ?? row.website}</a> : "—" },
-          { key: "altText", header: "Alt text", render: (row) => row.altText ?? "—" },
+          { key: "displayOrder", header: "Order", className: "w-28", render: (row) => {
+            const index = rows.findIndex((item) => item.id === row.id);
+            return (
+              <div className="flex items-center gap-3">
+                <span className="w-3 font-medium text-slate-700">{index + 1}</span>
+                <div className="flex flex-col">
+                  <button type="button" aria-label={`Move ${row.name} up`} title="Move up" disabled={index === 0} onClick={() => void moveClient(row, -1)} className="grid h-4 w-5 place-items-center text-slate-400 hover:text-slate-700 disabled:cursor-default disabled:opacity-25">↑</button>
+                  <button type="button" aria-label={`Move ${row.name} down`} title="Move down" disabled={index === rows.length - 1} onClick={() => void moveClient(row, 1)} className="grid h-4 w-5 place-items-center text-slate-400 hover:text-slate-700 disabled:cursor-default disabled:opacity-25">↓</button>
+                </div>
+              </div>
+            );
+          } },
+          { key: "name", header: "Client", render: (row) => <div className="flex items-center gap-3">{(row.logoUrl || row.logo) ? <img src={row.logoUrl ?? row.logo} alt={row.altText ?? row.name} className="h-9 w-9 rounded-lg border border-slate-200 object-cover" /> : <span className={`grid h-9 w-9 place-items-center rounded-lg text-xs font-bold ${clientLogoColors[Math.abs(row.name.charCodeAt(0) + row.name.length) % clientLogoColors.length]}`}>{clientInitials(row.name)}</span>}<span className="font-semibold text-slate-900">{row.name}</span></div> },
+          { key: "industry", header: "Industry", render: (row) => row.industry || "—" },
+          { key: "link", header: "Website", render: (row) => (row.link || row.website) ? <a href={row.link ?? row.website} target="_blank" rel="noreferrer" className="font-medium text-red-600 hover:underline">Visit <span aria-hidden="true">↗</span></a> : "—" },
           { key: "status", header: "Status", render: (row) => <StatusBadge status={(row.status ?? (row.active !== false ? "active" : "inactive")) === "active" ? "Active" : "Inactive"} /> },
           { key: "actions", header: "Actions", className: "text-right", render: (row) => (
             <div className="flex justify-end gap-2">
@@ -123,7 +165,7 @@ export default function ClientsPage() {
             </div>
           ) },
         ]}
-        rows={rows} loading={loading} searchValue={search} onSearchChange={setSearch} searchPlaceholder="Search companies..." rowKey={(row) => row.id}
+        rows={rows} loading={loading} searchValue={search} onSearchChange={setSearch} searchPlaceholder="Search clients or industry..." searchClassName="sm:w-[440px]" rowClassName="h-[72px]" rowKey={(row) => row.id}
       />
       <Modal open={modal} title={editing ? "Edit client" : "Create client"} onClose={() => setModal(false)}>
         <form onSubmit={submit} className="space-y-5">

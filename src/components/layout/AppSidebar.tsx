@@ -1,7 +1,10 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { enquiryService } from "@/services/enquiry.service";
+import type { Enquiry } from "@/types/enquiry.types";
 
 type IconName = "dashboard" | "blogs" | "clients" | "services" | "projects" | "enquiries";
 
@@ -89,6 +92,30 @@ export function AppSidebar({
   onToggle: () => void;
 }) {
   const pathname = usePathname();
+  const [newEnquiries, setNewEnquiries] = useState(0);
+
+  const loadEnquiryCount = useCallback(async () => {
+    try {
+      const response = await enquiryService.list();
+      const enquiries = Array.isArray(response) ? response : response.items;
+      setNewEnquiries(enquiries.filter((enquiry: Enquiry) => enquiry.status === "New").length);
+    } catch {
+      setNewEnquiries(0);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadEnquiryCount();
+    const interval = window.setInterval(() => void loadEnquiryCount(), 30000);
+    window.addEventListener("enquiries-changed", loadEnquiryCount);
+    window.addEventListener("focus", loadEnquiryCount);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("enquiries-changed", loadEnquiryCount);
+      window.removeEventListener("focus", loadEnquiryCount);
+    };
+  }, [loadEnquiryCount]);
+
   return (
     <>
       {open && <button aria-label="Close navigation" onClick={onClose} className="fixed inset-0 z-40 bg-slate-950/30 lg:hidden" />}
@@ -120,7 +147,10 @@ export function AppSidebar({
                 } ${collapsed ? "lg:justify-center" : ""}`}
               >
                 <span className="grid w-5 place-items-center"><NavIcon name={item.icon} /></span>
-                {!collapsed && <span>{item.label}</span>}
+                {!collapsed && <span className="flex-1">{item.label}</span>}
+                {!collapsed && item.href === "/admin/enquiries" && newEnquiries > 0 && (
+                  <span className="grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{newEnquiries}</span>
+                )}
               </Link>
             );
           })}

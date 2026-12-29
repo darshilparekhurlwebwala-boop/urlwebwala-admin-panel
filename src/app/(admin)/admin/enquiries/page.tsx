@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/common/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -31,7 +31,7 @@ export default function EnquiriesPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const response = await enquiryService.list({ page, search, status: status || undefined, dateFrom: dateFrom || undefined, dateTo: dateTo || undefined });
@@ -39,8 +39,8 @@ export default function EnquiriesPage() {
       else { setRows(response.items); setTotalPages(response.totalPages); }
     } catch (error) { notify(error instanceof Error ? error.message : "Unable to load enquiries", "error"); setRows([]); }
     finally { setLoading(false); }
-  };
-  useEffect(() => { const timeout = window.setTimeout(() => void load(), 250); return () => window.clearTimeout(timeout); }, [search, status, dateFrom, dateTo, page]);
+  }, [dateFrom, dateTo, notify, page, search, status]);
+  useEffect(() => { const timeout = window.setTimeout(() => void load(), 250); return () => window.clearTimeout(timeout); }, [load]);
 
   const open = (enquiry: Enquiry) => { setSelected(enquiry); setNotes(enquiry.notes ?? ""); };
   const updateStatus = async (value: Enquiry["status"]) => {
@@ -58,17 +58,6 @@ export default function EnquiriesPage() {
     if (!selected) return;
     try { await enquiryService.updateNotes(selected.id, notes); notify("Internal notes saved", "success"); await load(); }
     catch (error) { notify(error instanceof Error ? error.message : "Unable to save notes", "error"); }
-  };
-
-  const updateRowStatus = async (id: string, value: Enquiry["status"]) => {
-    try {
-      await enquiryService.updateStatus(id, value);
-      setRows((current) => current.map((row) => row.id === id ? { ...row, status: value } : row));
-      if (selected?.id === id) setSelected((current) => current ? { ...current, status: value } : current);
-      notify("Enquiry status updated", "success");
-    } catch (error) {
-      notify(error instanceof Error ? error.message : "Unable to update status", "error");
-    }
   };
 
   const resetForm = () => {
@@ -118,54 +107,46 @@ export default function EnquiriesPage() {
     <div>
       <PageHeader
         title="Enquiries"
-        subtitle="Review and respond to website enquiries"
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Enquiries" }]}
-        actions={<button type="button" onClick={() => setCreateOpen(true)} className="h-10 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700">+ New enquiry</button>}
+        subtitle="Review and respond to website enquiries."
+        actions={<button type="button" onClick={() => setCreateOpen(true)} className="h-10 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700">+ New Enquiry</button>}
       />
       <DataTable<Enquiry>
         columns={[
-          { key: "name", header: "Name", render: (row) => <button type="button" onClick={() => open(row)} className="text-left"><p className="font-semibold text-slate-900 hover:text-red-600">{row.name}</p><p className="text-xs text-slate-500">{row.email}</p></button> },
+          { key: "name", header: "Name", render: (row) => <p className="font-semibold text-slate-900">{row.name}</p> },
+          { key: "email", header: "Email", render: (row) => <span className="text-slate-600">{row.email}</span> },
           { key: "subject", header: "Subject", render: (row) => row.subject ?? "—" },
-          { key: "status", header: "Status", render: (row) => (
-            <select
-              aria-label={`Status for ${row.name}`}
-              value={row.status}
-              onChange={(event) => void updateRowStatus(row.id, event.target.value as Enquiry["status"])}
-              className={`h-8 rounded-full border px-2.5 text-xs font-semibold outline-none ${
-                row.status === "New" ? "border-blue-200 bg-blue-50 text-blue-700" :
-                row.status === "Contacted" ? "border-orange-200 bg-orange-50 text-orange-700" :
-                row.status === "In Progress" ? "border-violet-200 bg-violet-50 text-violet-700" :
-                "border-emerald-200 bg-emerald-50 text-emerald-700"
-              }`}
-            >
-              {enquiryStatuses.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          ) },
-          { key: "date", header: "Date", render: (row) => row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "—" },
-          { key: "actions", header: "Actions", className: "text-right", render: (row) => (
-            <div className="flex justify-end gap-2">
-              <button type="button" aria-label={`Edit ${row.name}`} title="Edit" onClick={() => open(row)} className="grid h-9 w-9 place-items-center rounded-md border border-slate-300 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600">
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
-              </button>
-              <button type="button" aria-label={`Delete enquiry from ${row.name}`} title="Delete" onClick={() => setConfirm(row)} className="grid h-9 w-9 place-items-center rounded-md border border-red-200 text-red-600 hover:bg-red-50">
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V3h8v3M19 6l-1 15H6L5 6M10 10v7M14 10v7" /></svg>
-              </button>
-            </div>
-          ) },
+          { key: "date", header: "Date", render: (row) => row.createdAt ? new Date(row.createdAt).toISOString().slice(0, 10) : "—" },
+          { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
+          { key: "actions", header: "Action", className: "text-right", render: (row) => <div className="flex justify-end"><button type="button" onClick={() => open(row)} className="rounded-md border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300 hover:bg-red-50">View Details</button></div> },
         ]}
         rows={rows} loading={loading} searchValue={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder="Search name or email..."
         filters={<><select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-300 px-3 text-sm"><option value="">All statuses</option>{(["New", "Contacted", "In Progress", "Closed"] as const).map((item) => <option key={item}>{item}</option>)}</select><input type="date" aria-label="From date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" /><input type="date" aria-label="To date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" /></>}
         page={page} totalPages={totalPages} onPageChange={setPage} rowKey={(row) => row.id}
       />
-      <Modal open={!!selected} title="Enquiry details" onClose={() => setSelected(null)} drawer>
+      <Modal open={!!selected} title={selected ? `Enquiry — ${selected.name}` : "Enquiry details"} onClose={() => setSelected(null)} widthClass="max-w-2xl">
         {selected && (
           <div className="space-y-5">
-            <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">From</p><p className="mt-1 font-semibold text-slate-900">{selected.name}</p><a href={`mailto:${selected.email}`} className="text-sm text-red-600">{selected.email}</a>{selected.phone && <p className="mt-1 text-sm text-slate-600">{selected.phone}</p>}</div>
-            <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Subject</p><p className="mt-1 text-sm text-slate-800">{selected.subject ?? "—"}</p></div>
-            <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Message</p><p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm leading-6 text-slate-700">{selected.message}</p></div>
-            <FormField label="Status" htmlFor="enquiry-status"><select id="enquiry-status" value={selected.status} disabled={savingStatus} onChange={(event) => void updateStatus(event.target.value as Enquiry["status"])} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"><option>New</option><option>Contacted</option><option>In Progress</option><option>Closed</option></select></FormField>
-            <FormField label="Internal notes" htmlFor="notes"><TextArea id="notes" value={notes} onChange={(event) => setNotes(event.target.value)} /></FormField>
-            <div className="flex flex-wrap justify-between gap-3 border-t border-slate-200 pt-4"><button type="button" onClick={() => setConfirm(selected)} className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600">Delete / archive</button><button type="button" onClick={saveNotes} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white">Save notes</button></div>
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 p-4">
+              <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Subject</p><p className="mt-1 text-sm font-medium text-slate-800">{selected.subject ?? "—"}</p></div>
+              <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Date</p><p className="mt-1 text-sm text-slate-800">{selected.createdAt ? new Date(selected.createdAt).toISOString().slice(0, 10) : "—"}</p></div>
+            </div>
+            <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Message</p><p className="mt-2 whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">{selected.message}</p></div>
+            <div className="rounded-lg border border-slate-200 p-4">
+              <label htmlFor="enquiry-status" className="mb-2 block text-sm font-semibold text-slate-700">Update Status</label>
+              <select id="enquiry-status" value={selected.status} disabled={savingStatus} onChange={(event) => void updateStatus(event.target.value as Enquiry["status"])} className="h-10 w-full rounded-lg border border-red-300 px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-red-100">
+                {enquiryStatuses.map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Internal Notes</p>
+              <p className="mt-1 text-xs text-slate-500">{selected.notes ? "Existing private note." : "No internal notes yet."}</p>
+              <TextArea id="notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Add a private note for the team..." className="mt-3 min-h-24" />
+              <div className="mt-3 flex justify-end"><button type="button" onClick={saveNotes} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white">Save Note</button></div>
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-200 pt-4">
+              <button type="button" onClick={() => setConfirm(selected)} className="text-sm font-semibold text-red-600">Delete / Archive</button>
+              <button type="button" onClick={() => setSelected(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Close</button>
+            </div>
           </div>
         )}
       </Modal>

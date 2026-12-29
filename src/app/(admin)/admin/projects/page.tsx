@@ -1,8 +1,7 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/common/PageHeader";
-import { DataTable } from "@/components/common/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Modal } from "@/components/common/Modal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -19,23 +18,25 @@ export default function ProjectsPage() {
   const [rows, setRows] = useState<Project[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
   const [confirm, setConfirm] = useState<Project | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ title: "", slug: "", description: "", clientId: "", category: "", coverImage: "", technologies: [] as string[], projectUrl: "", featured: false, status: "Draft" as "Published" | "Draft" });
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [projects, clientResponse] = await Promise.all([projectService.list({ search }), clientService.list({ pageSize: 100 })]);
+      const [projects, clientResponse] = await Promise.all([projectService.list(), clientService.list({ pageSize: 100 })]);
       setRows(Array.isArray(projects) ? projects : projects.items);
       setClients(Array.isArray(clientResponse) ? clientResponse : clientResponse.items);
     } catch (error) { notify(error instanceof Error ? error.message : "Unable to load projects", "error"); setRows([]); }
     finally { setLoading(false); }
-  };
-  useEffect(() => { const timeout = window.setTimeout(() => void load(), 250); return () => window.clearTimeout(timeout); }, [search]);
+  }, [notify]);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timeout);
+  }, [load]);
 
   const openCreate = () => { setEditing(null); setForm({ title: "", slug: "", description: "", clientId: "", category: "", coverImage: "", technologies: [], projectUrl: "", featured: false, status: "Draft" }); setModal(true); };
   const openEdit = (project: Project) => { setEditing(project); setForm({ title: project.title ?? project.name, slug: project.slug ?? "", description: project.description, clientId: project.clientId ?? "", category: project.category ?? "", coverImage: project.coverImage ?? "", technologies: project.technologies ?? [], projectUrl: project.projectUrl ?? "", featured: !!project.featured, status: project.status ?? "Draft" }); setModal(true); };
@@ -54,44 +55,53 @@ export default function ProjectsPage() {
 
   return (
     <div>
-      <PageHeader title="Projects" subtitle="Manage portfolio projects" breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Projects" }]} actions={<button type="button" onClick={openCreate} className="h-10 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700">+ New project</button>} />
-      <DataTable<Project>
-        columns={[
-          { key: "title", header: "Project", render: (row) => <div className="flex items-center gap-3">{row.coverImage ? <img src={row.coverImage} alt="" className="h-10 w-10 rounded-lg object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-lg bg-slate-100 text-slate-500">▱</span>}<div><p className="font-semibold text-slate-900">{row.title ?? row.name}</p><p className="text-xs text-slate-500">{row.category ?? "Uncategorized"}</p></div></div> },
-          { key: "featured", header: "Featured", render: (row) => row.featured ? <StatusBadge status="Active" /> : "—" },
-          { key: "status", header: "Status", render: (row) => (
-            <select
-              aria-label={`Status for ${row.title ?? row.name}`}
-              value={row.status ?? "Draft"}
-              onChange={async (event) => {
-                const status = event.target.value as "Published" | "Draft";
-                try {
-                  await projectService.update(row.id, { status });
-                  setRows((current) => current.map((item) => item.id === row.id ? { ...item, status } : item));
-                  notify("Project status updated", "success");
-                } catch (error) {
-                  notify(error instanceof Error ? error.message : "Unable to update status", "error");
-                }
-              }}
-              className="h-8 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-none"
-            >
-              <option value="Draft">Draft</option>
-              <option value="Published">Published</option>
-            </select>
-          ) },
-          { key: "actions", header: "Actions", className: "text-right", render: (row) => (
-            <div className="flex justify-end gap-2">
-              <button type="button" aria-label={`Edit ${row.title ?? row.name}`} title="Edit" onClick={() => openEdit(row)} className="grid h-9 w-9 place-items-center rounded-md border border-slate-300 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600">
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
-              </button>
-              <button type="button" aria-label={`Delete ${row.title ?? row.name}`} title="Delete" onClick={() => setConfirm(row)} className="grid h-9 w-9 place-items-center rounded-md border border-red-200 text-red-600 hover:bg-red-50">
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V3h8v3M19 6l-1 15H6L5 6M10 10v7M14 10v7" /></svg>
-              </button>
-            </div>
-          ) },
-        ]}
-        rows={rows} loading={loading} searchValue={search} onSearchChange={setSearch} searchPlaceholder="Search projects..." rowKey={(row) => row.id}
-      />
+      <PageHeader title="Projects" subtitle="Manage portfolio projects and their public details." actions={<button type="button" onClick={openCreate} className="h-10 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700">+ Add Project</button>} />
+
+      {loading ? (
+        <div className="grid gap-5 lg:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, index) => <div key={index} className="h-96 animate-pulse rounded-xl border border-slate-200 bg-white" />)}
+        </div>
+      ) : rows.length ? (
+        <div className="grid gap-5 lg:grid-cols-2">
+          {rows.map((row) => (
+            <article key={row.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="relative grid h-44 place-items-center overflow-hidden bg-emerald-50">
+                {row.coverImage ? <img src={row.coverImage} alt={row.title ?? row.name} className="h-full w-full object-cover" /> : <span className="text-4xl font-bold text-emerald-700">{row.title ?? row.name}</span>}
+                <div className="absolute left-4 top-4"><StatusBadge status={row.status ?? "Draft"} /></div>
+              </div>
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-sm font-medium text-slate-500">{row.category ?? "Project"}</span>
+                  {row.featured && <span className="text-xs font-semibold text-red-600">Featured</span>}
+                </div>
+                <h2 className="mt-1 text-lg font-bold text-slate-900">{row.title ?? row.name}</h2>
+                <p className="mt-2 min-h-12 text-sm leading-6 text-slate-600">{row.description || "No description provided."}</p>
+                {row.technologies?.length ? (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {row.technologies.map((technology) => <span key={technology} className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600">{technology}</span>)}
+                  </div>
+                ) : null}
+                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+                  {row.projectUrl ? <a href={row.projectUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-red-600 hover:underline">Live URL ↗</a> : <span className="text-sm text-slate-400">No live URL</span>}
+                  <div className="flex gap-2">
+                    <button type="button" aria-label={`Edit ${row.title ?? row.name}`} onClick={() => openEdit(row)} className="grid h-9 w-9 place-items-center rounded-md border border-slate-300 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600">
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
+                    </button>
+                    <button type="button" aria-label={`Delete ${row.title ?? row.name}`} onClick={() => setConfirm(row)} className="grid h-9 w-9 place-items-center rounded-md border border-red-200 text-red-600 hover:bg-red-50">
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V3h8v3M19 6l-1 15H6L5 6M10 10v7M14 10v7" /></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">
+          <p className="font-semibold text-slate-800">No projects</p>
+          <p className="mt-1 text-sm text-slate-500">Add a project to show it on the website.</p>
+        </div>
+      )}
       <Modal open={modal} title={editing ? "Edit project" : "Create project"} onClose={() => setModal(false)} widthClass="max-w-3xl">
         <form onSubmit={submit} className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
