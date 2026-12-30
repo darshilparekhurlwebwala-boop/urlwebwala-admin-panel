@@ -11,7 +11,7 @@ export interface Project {
   technologies?: string[];
   projectUrl?: string;
   featured?: boolean;
-  status?: "Published" | "Draft";
+  status?: "completed" | "in-progress" | "Draft" | "Planning" | "Deployed";
   createdAt: string;
   updatedAt: string;
 }

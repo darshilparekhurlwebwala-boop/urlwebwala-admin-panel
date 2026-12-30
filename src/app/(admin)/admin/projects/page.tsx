@@ -22,7 +22,7 @@ export default function ProjectsPage() {
   const [editing, setEditing] = useState<Project | null>(null);
   const [confirm, setConfirm] = useState<Project | null>(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ title: "", slug: "", description: "", clientId: "", category: "", coverImage: "", technologies: [] as string[], projectUrl: "", featured: false, status: "Draft" as "Published" | "Draft" });
+  const [form, setForm] = useState({ title: "", slug: "", description: "", clientId: "", category: "", coverImage: "", technologies: [] as string[], projectUrl: "", featured: false, status: "Draft" as "completed" | "in-progress" | "Draft" | "Planning" | "Deployed" });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -118,25 +118,18 @@ export default function ProjectsPage() {
           <FormField label="Project URL" htmlFor="projectUrl"><TextInput id="projectUrl" type="url" value={form.projectUrl} onChange={(event) => setForm({ ...form, projectUrl: event.target.value })} placeholder="https://" /></FormField>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} /> Featured</label>
-            <fieldset>
-              <legend className="mb-1.5 block text-sm font-semibold text-slate-700">Status</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {(["Draft", "Published"] as const).map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => setForm((current) => ({ ...current, status }))}
-                    className={`h-10 rounded-lg border text-sm font-semibold transition ${
-                      form.status === status
-                        ? "border-red-600 bg-red-50 text-red-700"
-                        : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"
-                    }`}
-                  >
-                    {status}
-                  </button>
+            <FormField label="Status" htmlFor="project-status">
+              <select
+                id="project-status"
+                value={form.status}
+                onChange={(event) => setForm({ ...form, status: event.target.value as "completed" | "in-progress" | "Draft" | "Planning" | "Deployed" })}
+                className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+              >
+                {(["completed", "in-progress", "Draft", "Planning", "Deployed"] as const).map((status) => (
+                  <option key={status} value={status}>{status}</option>
                 ))}
-              </div>
-            </fieldset>
+              </select>
+            </FormField>
           </div>
           <div className="flex justify-end gap-3 border-t border-slate-200 pt-4"><button type="button" onClick={() => setModal(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Cancel</button><button type="submit" disabled={saving} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving..." : "Save project"}</button></div>
         </form>
