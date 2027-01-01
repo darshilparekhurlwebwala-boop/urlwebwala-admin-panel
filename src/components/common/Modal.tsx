@@ -39,7 +39,7 @@ export function Modal({ open, title, onClose, children, widthClass = "max-w-2xl"
       <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`flex max-h-[100dvh] w-full flex-col bg-white shadow-2xl outline-none ${drawer ? "h-full max-w-md" : `h-auto max-h-[calc(100dvh-3rem)] ${widthClass} rounded-xl`}`}>
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100">×</button>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid h-11 w-11 place-items-center rounded-lg text-2xl font-medium leading-none text-red-600 hover:bg-red-50">×</button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
       </div>

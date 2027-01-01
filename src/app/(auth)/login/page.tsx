@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { authService, saveSession } from "@/services/auth.service";
 import { ApiError } from "@/lib/api";
 import { useToast } from "@/components/common/Toast";
+import { authFormSchema, firstValidationMessage } from "@/lib/validation";
 
 function LoginPageContent() {
   const router = useRouter();
@@ -27,8 +28,9 @@ function LoginPageContent() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    if (!form.email || !form.password || (mode === "signup" && !form.name)) {
-      setError("Please complete all required fields.");
+    const parsed = authFormSchema.safeParse({ ...form, requireName: mode === "signup" });
+    if (!parsed.success) {
+      setError(firstValidationMessage(parsed.error));
       return;
     }
     setLoading(true);

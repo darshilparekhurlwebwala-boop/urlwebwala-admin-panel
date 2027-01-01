@@ -6,14 +6,15 @@ import { DataTable } from "@/components/common/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Modal } from "@/components/common/Modal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { FormField, TextArea, TextInput } from "@/components/common/FormControls";
+import { FormField, StatusSelect, TextArea, TextInput } from "@/components/common/FormControls";
 import { useToast } from "@/components/common/Toast";
 import { enquiryService } from "@/services/enquiry.service";
 import type { Enquiry } from "@/types/enquiry.types";
+import { enquiryFormSchema, firstValidationMessage, validationFieldErrors } from "@/lib/validation";
 
 export default function EnquiriesPage() {
   const notify = useToast();
-  const enquiryStatuses: Enquiry["status"][] = ["New", "Contacted", "In Progress", "Closed"];
+  const enquiryStatuses: Enquiry["status"][] = ["New", "Contacted", "In Progress", "Closed", "Cancelled / On Hold"];
   const [rows, setRows] = useState<Enquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -21,6 +22,7 @@ export default function EnquiriesPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selected, setSelected] = useState<Enquiry | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<Enquiry["status"]>("New");
   const [notes, setNotes] = useState("");
   const [savingStatus, setSavingStatus] = useState(false);
   const [confirm, setConfirm] = useState<Enquiry | null>(null);
@@ -42,13 +44,17 @@ export default function EnquiriesPage() {
   }, [dateFrom, dateTo, notify, page, search, status]);
   useEffect(() => { const timeout = window.setTimeout(() => void load(), 250); return () => window.clearTimeout(timeout); }, [load]);
 
-  const open = (enquiry: Enquiry) => { setSelected(enquiry); setNotes(enquiry.notes ?? ""); };
-  const updateStatus = async (value: Enquiry["status"]) => {
+  const open = (enquiry: Enquiry) => {
+    setSelected(enquiry);
+    setSelectedStatus(enquiry.status);
+    setNotes(enquiry.notes ?? "");
+  };
+  const updateStatus = async () => {
     if (!selected) return;
     setSavingStatus(true);
     try {
-      const updated = await enquiryService.updateStatus(selected.id, value);
-      setSelected(updated ?? { ...selected, status: value });
+      const updated = await enquiryService.updateStatus(selected.id, selectedStatus);
+      setSelected(updated ?? { ...selected, status: selectedStatus });
       await load();
       notify("Enquiry status updated", "success");
     } catch (error) { notify(error instanceof Error ? error.message : "Unable to update status", "error"); }
@@ -56,7 +62,12 @@ export default function EnquiriesPage() {
   };
   const saveNotes = async () => {
     if (!selected) return;
-    try { await enquiryService.updateNotes(selected.id, notes); notify("Internal notes saved", "success"); await load(); }
+    try {
+      await enquiryService.updateNotes(selected.id, notes);
+      notify("Internal notes saved", "success");
+      await load();
+      setSelected(null);
+    }
     catch (error) { notify(error instanceof Error ? error.message : "Unable to save notes", "error"); }
   };
 
@@ -72,24 +83,17 @@ export default function EnquiriesPage() {
   };
 
   const createEnquiry = async () => {
-    const errors: Record<string, string> = {};
-    if (!form.name.trim()) errors.name = "Name is required.";
-    if (!form.email.trim()) errors.email = "Email is required.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = "Enter a valid email.";
-    if (!form.subject.trim()) errors.subject = "Subject is required.";
-    if (!form.phone.trim()) errors.phone = "Phone number is required.";
-    if (!form.message.trim()) errors.message = "Message is required.";
-    setFormErrors(errors);
-    if (Object.keys(errors).length) return;
+    const parsed = enquiryFormSchema.safeParse(form);
+    if (!parsed.success) {
+      setFormErrors(validationFieldErrors(parsed.error));
+      notify(firstValidationMessage(parsed.error), "error");
+      return;
+    }
 
     setCreating(true);
     try {
       await enquiryService.create({
-        name: form.name.trim(),
-        email: form.email.trim(),
-        subject: form.subject.trim(),
-        phone: form.phone.trim(),
-        message: form.message.trim(),
+        ...parsed.data,
         status: form.status,
       });
       setCreateOpen(false);
@@ -120,7 +124,7 @@ export default function EnquiriesPage() {
           { key: "actions", header: "Action", className: "text-right", render: (row) => <div className="flex justify-end"><button type="button" onClick={() => open(row)} className="rounded-md border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300 hover:bg-red-50">View Details</button></div> },
         ]}
         rows={rows} loading={loading} searchValue={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder="Search name or email..."
-        filters={<><select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-300 px-3 text-sm"><option value="">All statuses</option>{(["New", "Contacted", "In Progress", "Closed"] as const).map((item) => <option key={item}>{item}</option>)}</select><input type="date" aria-label="From date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" /><input type="date" aria-label="To date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" /></>}
+        filters={<><StatusSelect value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} options={[{ value: "", label: "All Status" }, ...enquiryStatuses.map((item) => ({ value: item }))]} /><label className="flex items-center gap-2 text-sm text-slate-600"><span>From</span><input type="date" aria-label="From date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" /></label><label className="flex items-center gap-2 text-sm text-slate-600"><span>To</span><input type="date" aria-label="To date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" /></label></>}
         page={page} totalPages={totalPages} onPageChange={setPage} rowKey={(row) => row.id}
       />
       <Modal open={!!selected} title={selected ? `Enquiry — ${selected.name}` : "Enquiry details"} onClose={() => setSelected(null)} widthClass="max-w-2xl">
@@ -133,9 +137,19 @@ export default function EnquiriesPage() {
             <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Message</p><p className="mt-2 whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">{selected.message}</p></div>
             <div className="rounded-lg border border-slate-200 p-4">
               <label htmlFor="enquiry-status" className="mb-2 block text-sm font-semibold text-slate-700">Update Status</label>
-              <select id="enquiry-status" value={selected.status} disabled={savingStatus} onChange={(event) => void updateStatus(event.target.value as Enquiry["status"])} className="h-10 w-full rounded-lg border border-red-300 px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-red-100">
-                {enquiryStatuses.map((item) => <option key={item}>{item}</option>)}
-              </select>
+              <StatusSelect
+                id="enquiry-status"
+                value={selectedStatus}
+                disabled={savingStatus}
+                onChange={(event) => setSelectedStatus(event.target.value as Enquiry["status"])}
+                options={enquiryStatuses.map((item) => ({ value: item }))}
+                className="w-full"
+              />
+              <div className="mt-3 flex justify-end">
+                <button type="button" disabled={savingStatus || selectedStatus === selected.status} onClick={() => void updateStatus()} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                  {savingStatus ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Internal Notes</p>
@@ -167,14 +181,13 @@ export default function EnquiriesPage() {
               <TextInput id="enquiry-phone" type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="Enter Phone" />
             </FormField>
             <FormField label="Status" required htmlFor="enquiry-status-create">
-              <select
+              <StatusSelect
                 id="enquiry-status-create"
                 value={form.status}
                 onChange={(event) => setForm({ ...form, status: event.target.value as Enquiry["status"] })}
-                className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
-              >
-                {enquiryStatuses.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
+                options={enquiryStatuses.map((item) => ({ value: item }))}
+                className="w-full"
+              />
             </FormField>
           </div>
           <FormField label="Message" required htmlFor="enquiry-message" error={formErrors.message}>

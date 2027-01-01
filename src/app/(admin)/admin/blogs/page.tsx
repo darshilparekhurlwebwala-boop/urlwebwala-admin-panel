@@ -7,10 +7,11 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { Modal } from "@/components/common/Modal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ImageUploader } from "@/components/common/ImageUploader";
-import { FormField, SlugInput, TagInput, TextArea, TextInput } from "@/components/common/FormControls";
+import { FormField, SelectInput, SlugInput, StatusSelect, TagInput, TextArea, TextInput } from "@/components/common/FormControls";
 import { useToast } from "@/components/common/Toast";
 import { blogService } from "@/services/blog.service";
 import type { Blog } from "@/types/blog.types";
+import { blogFormSchema, firstValidationMessage } from "@/lib/validation";
 
 function formatPublishedDate(value?: string) {
   if (!value) return "—";
@@ -102,22 +103,13 @@ export default function BlogsPage() {
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.title.trim() || !form.slug.trim() || !form.content.trim()) {
-      notify("Title, slug, and content are required", "error");
-      return;
-    }
-    if (!form.authorName.trim()) {
-      notify("Author name is required", "error");
-      return;
-    }
-    if (!form.category.trim()) {
-      notify("Category is required", "error");
-      return;
-    }
+    const parsed = blogFormSchema.safeParse(form);
+    if (!parsed.success) { notify(firstValidationMessage(parsed.error), "error"); return; }
     setSaving(true);
     try {
-      if (editing) await blogService.update(editing.id, form);
-      else await blogService.create(form);
+      const payload = { ...form, ...parsed.data };
+      if (editing) await blogService.update(editing.id, payload);
+      else await blogService.create(payload);
       notify(editing ? "Blog updated" : "Blog created", "success");
       setModal(false);
       await load();
@@ -168,7 +160,7 @@ export default function BlogsPage() {
         searchValue={search}
         onSearchChange={(value) => { setSearch(value); setPage(1); }}
         searchPlaceholder="Search blog title..."
-        filters={<select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-300 px-3 text-sm outline-none"><option value="">All statuses</option><option value="Published">Published</option><option value="Draft">Draft</option></select>}
+        filters={<StatusSelect value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} options={[{ value: "", label: "All statuses" }, { value: "Published" }, { value: "Draft" }]} />}
         page={page}
         totalPages={totalPages}
         onPageChange={setPage}
@@ -185,10 +177,10 @@ export default function BlogsPage() {
           <FormField label="Author name" required htmlFor="authorName"><TextInput id="authorName" value={form.authorName} onChange={(event) => setForm({ ...form, authorName: event.target.value })} placeholder="Author name" /></FormField>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Category" required htmlFor="category">
-              <select id="category" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100">
+              <SelectInput id="category" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>
                 <option value="">Select category</option>
                 {["Creative Agency", "Digital Agency", "Design Studio", "Freelancer Portfolio", "Personal Portfolio", "Startup Agency"].map((category) => <option key={category} value={category}>{category}</option>)}
-              </select>
+              </SelectInput>
             </FormField>
             <FormField label="Comment count" htmlFor="commentsCount"><TextInput id="commentsCount" type="number" min={0} value={form.commentsCount} onChange={(event) => setForm({ ...form, commentsCount: Math.max(0, Number(event.target.value)) })} /></FormField>
           </div>

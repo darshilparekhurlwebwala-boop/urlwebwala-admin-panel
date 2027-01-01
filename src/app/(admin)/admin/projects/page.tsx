@@ -6,12 +6,13 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { Modal } from "@/components/common/Modal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ImageUploader } from "@/components/common/ImageUploader";
-import { FormField, SlugInput, TagInput, TextArea, TextInput } from "@/components/common/FormControls";
+import { FormField, SelectInput, SlugInput, StatusSelect, TagInput, TextArea, TextInput } from "@/components/common/FormControls";
 import { useToast } from "@/components/common/Toast";
 import { projectService } from "@/services/project.service";
 import { clientService } from "@/services/client.service";
 import type { Project } from "@/types/project.types";
 import type { Client } from "@/types/client.types";
+import { firstValidationMessage, projectFormSchema } from "@/lib/validation";
 
 export default function ProjectsPage() {
   const notify = useToast();
@@ -42,10 +43,11 @@ export default function ProjectsPage() {
   const openEdit = (project: Project) => { setEditing(project); setForm({ title: project.title ?? project.name, slug: project.slug ?? "", description: project.description, clientId: project.clientId ?? "", category: project.category ?? "", coverImage: project.coverImage ?? "", technologies: project.technologies ?? [], projectUrl: project.projectUrl ?? "", featured: !!project.featured, status: project.status ?? "Draft" }); setModal(true); };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.title.trim() || !form.slug.trim() || !form.description.trim()) { notify("Title, slug, and description are required", "error"); return; }
+    const parsed = projectFormSchema.safeParse(form);
+    if (!parsed.success) { notify(firstValidationMessage(parsed.error), "error"); return; }
     setSaving(true);
     try {
-      const body = { ...form, name: form.title };
+      const body = { ...form, title: parsed.data.title, slug: parsed.data.slug, description: parsed.data.description, projectUrl: parsed.data.projectUrl, name: parsed.data.title };
       if (editing) await projectService.update(editing.id, body);
       else await projectService.create(body);
       notify(editing ? "Project updated" : "Project created", "success"); setModal(false); await load();
@@ -110,7 +112,7 @@ export default function ProjectsPage() {
           </div>
           <FormField label="Description" required htmlFor="description"><TextArea id="description" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></FormField>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Client" htmlFor="client"><select id="client" value={form.clientId} onChange={(event) => setForm({ ...form, clientId: event.target.value })} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm"><option value="">Select client</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></FormField>
+            <FormField label="Client" htmlFor="client"><SelectInput id="client" value={form.clientId} onChange={(event) => setForm({ ...form, clientId: event.target.value })}><option value="">Select client</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</SelectInput></FormField>
             <FormField label="Category" htmlFor="category"><TextInput id="category" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} /></FormField>
           </div>
           <ImageUploader value={form.coverImage} onChange={(coverImage) => setForm({ ...form, coverImage })} label="Cover image" />
@@ -119,16 +121,13 @@ export default function ProjectsPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} /> Featured</label>
             <FormField label="Status" htmlFor="project-status">
-              <select
+              <StatusSelect
                 id="project-status"
                 value={form.status}
                 onChange={(event) => setForm({ ...form, status: event.target.value as "completed" | "in-progress" | "Draft" | "Planning" | "Deployed" })}
-                className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
-              >
-                {(["completed", "in-progress", "Draft", "Planning", "Deployed"] as const).map((status) => (
-                  <option key={status} value={status}>{status}</option>
-                ))}
-              </select>
+                options={(["completed", "in-progress", "Draft", "Planning", "Deployed"] as const).map((status) => ({ value: status }))}
+                className="w-full"
+              />
             </FormField>
           </div>
           <div className="flex justify-end gap-3 border-t border-slate-200 pt-4"><button type="button" onClick={() => setModal(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Cancel</button><button type="submit" disabled={saving} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving..." : "Save project"}</button></div>

@@ -6,10 +6,11 @@ import { DataTable } from "@/components/common/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Modal } from "@/components/common/Modal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { FormField, TextInput } from "@/components/common/FormControls";
+import { FormField, StatusSelect, TextInput } from "@/components/common/FormControls";
 import { useToast } from "@/components/common/Toast";
 import { clientService } from "@/services/client.service";
 import type { Client } from "@/types/client.types";
+import { firstValidationMessage, clientFormSchema } from "@/lib/validation";
 
 const clientLogoColors = ["bg-red-100 text-red-700", "bg-blue-100 text-blue-700", "bg-emerald-100 text-emerald-700", "bg-violet-100 text-violet-700"];
 
@@ -99,12 +100,12 @@ export default function ClientsPage() {
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.name.trim()) { notify("Company name is required", "error"); return; }
-    if (logoMode === "url" && !form.logoUrl.trim()) { notify("Logo URL is required", "error"); return; }
+    const parsed = clientFormSchema.safeParse({
+      ...form,
+      logoUrlRequired: logoMode === "url",
+    });
+    if (!parsed.success) { notify(firstValidationMessage(parsed.error), "error"); return; }
     if (logoMode === "file" && !logoFile && !logoPreview) { notify("Please choose a logo file", "error"); return; }
-    if (!form.altText.trim()) { notify("Alt text is required", "error"); return; }
-    if (!form.link.trim()) { notify("Client link is required", "error"); return; }
-    if (!form.industry.trim()) { notify("Industry is required", "error"); return; }
     setSaving(true);
     try {
       let logoUrl = form.logoUrl.trim();
@@ -209,10 +210,13 @@ export default function ClientsPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Link" required htmlFor="link"><TextInput id="link" type="url" value={form.link} onChange={(event) => setForm({ ...form, link: event.target.value })} placeholder="https://" /></FormField>
             <FormField label="Status" required htmlFor="status">
-              <select id="status" value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as "active" | "inactive" })} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100">
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
+              <StatusSelect
+                id="status"
+                value={form.status}
+                onChange={(event) => setForm({ ...form, status: event.target.value as "active" | "inactive" })}
+                options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]}
+                className="w-full"
+              />
             </FormField>
           </div>
           <div className="flex justify-end gap-3 border-t border-slate-200 pt-4"><button type="button" onClick={() => setModal(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Cancel</button><button type="submit" disabled={saving} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving..." : "Save client"}</button></div>

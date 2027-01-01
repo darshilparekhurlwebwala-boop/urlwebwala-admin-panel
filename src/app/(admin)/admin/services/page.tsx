@@ -10,6 +10,7 @@ import { FormField, SlugInput, TagInput, TextArea, TextInput } from "@/component
 import { useToast } from "@/components/common/Toast";
 import { serviceService } from "@/services/service.service";
 import type { Service } from "@/types/service.types";
+import { firstValidationMessage, serviceFormSchema } from "@/lib/validation";
 
 export default function ServicesPage() {
   const notify = useToast();
@@ -36,10 +37,11 @@ export default function ServicesPage() {
   const openEdit = (service: Service) => { setEditing(service); setForm({ title: service.title ?? service.name, slug: service.slug ?? "", description: service.description || service.fullDescription || "", image: service.image ?? "", features: service.features ?? [], displayOrder: service.displayOrder ?? 0, active: service.active !== false }); setModal(true); };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!form.title.trim() || !form.slug.trim() || !form.description.trim()) { notify("Title, slug, and description are required", "error"); return; }
+    const parsed = serviceFormSchema.safeParse(form);
+    if (!parsed.success) { notify(firstValidationMessage(parsed.error), "error"); return; }
     setSaving(true);
     try {
-      const body = { ...form, name: form.title, fullDescription: form.description };
+      const body = { ...form, title: parsed.data.title, slug: parsed.data.slug, description: parsed.data.description, name: parsed.data.title, fullDescription: parsed.data.description };
       if (editing) await serviceService.update(editing.id, body);
       else await serviceService.create(body);
       notify(editing ? "Service updated" : "Service created", "success"); setModal(false); await load();
