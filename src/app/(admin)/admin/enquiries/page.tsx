@@ -6,7 +6,7 @@ import { DataTable } from "@/components/common/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Modal } from "@/components/common/Modal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { FormField, StatusSelect, TextArea, TextInput } from "@/components/common/FormControls";
+import { DateRangePicker, FormField, StatusSelect, TextArea, TextInput } from "@/components/common/FormControls";
 import { useToast } from "@/components/common/Toast";
 import { enquiryService } from "@/services/enquiry.service";
 import type { Enquiry } from "@/types/enquiry.types";
@@ -124,7 +124,7 @@ export default function EnquiriesPage() {
           { key: "actions", header: "Action", className: "text-right", render: (row) => <div className="flex justify-end"><button type="button" onClick={() => open(row)} className="rounded-md border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300 hover:bg-red-50">View Details</button></div> },
         ]}
         rows={rows} loading={loading} searchValue={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder="Search name or email..."
-        filters={<><StatusSelect value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} options={[{ value: "", label: "All Status" }, ...enquiryStatuses.map((item) => ({ value: item }))]} /><label className="flex items-center gap-2 text-sm text-slate-600"><span>From</span><input type="date" aria-label="From date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" /></label><label className="flex items-center gap-2 text-sm text-slate-600"><span>To</span><input type="date" aria-label="To date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" /></label></>}
+        filters={<><StatusSelect value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} options={[{ value: "", label: "All Status" }, ...enquiryStatuses.map((item) => ({ value: item }))]} /><DateRangePicker from={dateFrom} to={dateTo} onApply={({ from, to }) => { setDateFrom(from); setDateTo(to); setPage(1); }} /></>}
         page={page} totalPages={totalPages} onPageChange={setPage} rowKey={(row) => row.id}
       />
       <Modal open={!!selected} title={selected ? `Enquiry — ${selected.name}` : "Enquiry details"} onClose={() => setSelected(null)} widthClass="max-w-2xl">

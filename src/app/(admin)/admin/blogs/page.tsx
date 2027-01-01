@@ -160,7 +160,7 @@ export default function BlogsPage() {
         searchValue={search}
         onSearchChange={(value) => { setSearch(value); setPage(1); }}
         searchPlaceholder="Search blog title..."
-        filters={<StatusSelect value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} options={[{ value: "", label: "All statuses" }, { value: "Published" }, { value: "Draft" }]} />}
+        filters={<StatusSelect value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} options={[{ value: "", label: "All Status" }, { value: "Published" }, { value: "Draft" }]} />}
         page={page}
         totalPages={totalPages}
         onPageChange={setPage}
